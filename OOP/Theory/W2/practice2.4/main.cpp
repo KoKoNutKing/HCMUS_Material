@@ -1,5 +1,9 @@
 #include "Array.h"
 
+bool increase(int a, int b) {
+    return (a <= b);
+}
+
 int main() {
     Array a;
 
@@ -10,7 +14,7 @@ int main() {
 
     a.setSize(7);
 
-    a.sort();
+    a.sort(increase);
 
     cout << "Sorted array: ";
     a.ouput();

@@ -62,29 +62,14 @@ int Array::find(int value) {
     return -1;
 }
 
-int Array::partition(int *arr, int low, int high) {
-    int pivot = arr[high];
-    int i = low - 1;
-    for (int j = low; j < high; j++) {
-        if (arr[j] < pivot) {
-            i++;
-            swap(arr[i], arr[j]);
+void Array::sort(bool (*cmp)(int, int)) {
+    for (int i = 0; i < size - 1; ++i) {
+        for (int j = 0; j < size - i - 1; ++j) {
+            if (!cmp(arr[j], arr[j + 1])) {
+                int temp = arr[j];
+                arr[j] = arr[j + 1];
+                arr[j + 1] = temp;
+            }
         }
     }
-
-    swap(arr[i + 1], arr[high]);
-    return i + 1;
-}
-
-void Array::quickSort(int *arr, int low, int high) {
-    if (low < high) {
-        int pivotIndex = partition(arr, low, high); // Partitioning index
-
-        quickSort(arr, low, pivotIndex - 1);  // Sort left part
-        quickSort(arr, pivotIndex + 1, high); // Sort right part
-    }
-}
-
-void Array::sort() {
-    quickSort(arr, 0, size - 1);
 }

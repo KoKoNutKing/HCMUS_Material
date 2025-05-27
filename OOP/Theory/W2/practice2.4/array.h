@@ -8,10 +8,6 @@ class Array {
     int size;
     int *arr;
 
-    int partition(int *arr, int low, int high);
-    void quickSort(int *arr, int low, int high);
-
-
     public:
     Array();
     
@@ -25,5 +21,5 @@ class Array {
     void setElement(int index, int value);
 
     int find(int value);
-    void sort();
+    void sort(bool (*cmp)(int, int));
 };
