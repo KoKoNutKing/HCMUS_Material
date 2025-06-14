@@ -1,0 +1,6 @@
+Invalid triangles removed: 1
+Equilateral triangles: 0
+Right triangles: 2
+Right isosceles triangles: 1
+Acute triangles: 1
+Obtuse triangles: 1

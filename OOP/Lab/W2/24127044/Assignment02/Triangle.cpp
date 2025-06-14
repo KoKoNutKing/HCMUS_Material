@@ -55,7 +55,7 @@ string Triangle::type() {
         return "Equilateral";
     } else if (isRight() && isIsosceles()) {
         return "Right isosceles";
-    } else if (isRight) {
+    } else if (isRight()) {
         return "Right";
     } else if (isIsosceles()) {
         return "Isosceles";
