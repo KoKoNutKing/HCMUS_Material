@@ -1,0 +1,60 @@
+SeriesCircuit [CSC002]
+172500 276.445
+ParallelCiruit [CPC001]
+159500 96.4451
+SimpleCircuit [SC012]
+50000 325
+[SC012]
+SimpleCircuit [SC006]
+70000 320
+[SC006]
+SimpleCircuit [SC008]
+25000 240
+[SC008]
+[CPC001]
+SimpleCircuit [SC001]
+3000 50
+[SC001]
+SimpleCircuit [SC004]
+10000 130
+[SC004]
+[CSC002]
+ParallelCiruit [CPC004]
+643280 18.6526
+SeriesCircuit [CSC001]
+15000 215
+SimpleCircuit [SC011]
+10000 140
+[SC011]
+SimpleCircuit [SC002]
+5000 75
+[SC002]
+[CSC001]
+ParallelCiruit [CPC003]
+569800 20.4245
+SimpleCircuit [SC007]
+20000 200
+[SC007]
+SimpleCircuit [SC009]
+300000 500
+[SC009]
+ParallelCiruit [CPC002]
+198000 23.8318
+SimpleCircuit [SC005]
+2000 25
+[SC005]
+SeriesCircuit [CSC003]
+178000 510
+SimpleCircuit [SC010]
+170000 410
+[SC010]
+SimpleCircuit [SC003]
+8000 100
+[SC003]
+[CSC003]
+[CPC002]
+[CPC003]
+[CPC004]
+SimpleCircuit [SC013]
+35000 725
+[SC013]

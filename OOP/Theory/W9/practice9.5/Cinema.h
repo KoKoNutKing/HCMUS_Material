@@ -10,7 +10,7 @@ class Cinema {
 protected:
     int rows, cols;
     vector<vector<bool>> seats;
-    double central_price;
+    double central_price = 10;
 
 public:
     Cinema();

@@ -1,0 +1,22 @@
+\documentclass{article}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage[margin=2.5cm]{geometry}
+
+\begin{document}
+Hệ cơ số 16, hay còn gọi là hệ thập lục phân, sử dụng 16 kí tự từ 0 đến 9 và từ A đến F.
+
+Một số \(a_n a_{n-1}\dots a_0\) trong hệ cơ số 16 có giá trị bằng
+\[
+a_n\cdot 16^n + a_{n-1}\cdot 16^{\,n-1} + \dots + a_1\cdot 16 + a_0.
+\]
+
+Với quy tắc: \(A=10,\ B=11,\ C=12,\ D=13,\ E=14,\ F=15\).
+
+Ví dụ: Số \(4F\) trong hệ thập lục phân có giá trị:
+\(4\cdot 16 + 15 = 79\).
+
+Hệ thập lục phân dùng để biểu thị màu sắc trong các trang web, với định dạng màu \#RRGGBB, trong đó RR, GG, BB viết trong hệ cơ số 16 lần lượt biểu thị phần hợp màu đỏ, lục và lam (chính là giá trị của RR, GG, BB trong hệ thập phân). Bằng cách kết hợp các cường độ khác nhau của ánh sáng đỏ, lục và lam (thay đổi giá trị RR, GG, BB), ta sẽ thu được vô số gam màu sắc khác nhau.
+
+Ví dụ: Màu lục nhạt có mã \#90EE90, nghĩa là mã màu RGB của màu lục nhạt có dạng \((144, 238, 144)\) trong hệ thập phân (vì \(90_{16}=144_{10}\), \(EE_{16}=238_{10}\)).
+\end{document}
