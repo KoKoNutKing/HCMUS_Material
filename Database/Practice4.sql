@@ -1,0 +1,115 @@
+﻿USE QuanLyDeTai
+
+SELECT gv.MAGV, gv.HOTEN
+FROM GIAOVIEN gv
+JOIN THAMGIADT tg ON tg.Magv = gv.MAGV
+JOIN DETAI dt ON dt.MADT = tg.MADT
+JOIN CHUDE cd ON cd.MACD = dt.MACD
+WHERE cd.TENCD = N'Nghiên cứu phát triển'
+GROUP BY gv.MAGV, gv.HOTEN
+HAVING COUNT(dt.MADT) >= 2
+
+SELECT COUNT(dt.MADT), MAX(dt.KINHPHI), MIN(dt.KINHPHI)
+FROM CHUDE cd
+LEFT JOIN DETAI dt ON dt.MACD = cd.MACD
+GROUP BY cd.MACD
+
+SELECT dt.MADT, dt.TENDT
+FROM DETAI dt
+WHERE NOT EXISTS (
+	SELECT tg.MAGV
+	FROM THAMGIADT tg
+	WHERE tg.MADT = dt.MADT
+
+	EXCEPT
+
+	SELECT gv.MAGV
+	FROM GIAOVIEN gv
+	JOIN GV_DT dt1 ON dt1.MAGV = gv.MAGV
+	JOIN NGUOITHAN nt On gv.MAGV = nt.MAGV
+	GROUP BY gv.MAGV
+	HAVING COUNT(nt.TEN) >= 2 AND COUNT(dt1.DIENTHOAI) >= 1
+) AND EXISTS (
+	SELECT 1 
+	FROM THAMGIADT tg
+	WHERE tg.MADT = dt.MADT
+)
+
+SELECT dt.MADT, dt.TENDT
+FROM DETAI dt
+WHERE NOT EXISTS (
+	SELECT tg.MAGV
+	FROM THAMGIADT tg
+	WHERE tg.MADT = dt.MADT
+
+	EXCEPT
+
+	SELECT gv.MAGV
+	FROM GIAOVIEN gv
+	JOIN GV_DT dt ON dt.MAGV = gv.MAGV
+	JOIN NGUOITHAN nt On gv.MAGV = nt.MAGV
+	GROUP BY gv.MAGV
+	HAVING COUNT(nt.TEN) >= 2 AND COUNT(dt.DIENTHOAI) >= 1
+) AND EXISTS (
+	SELECT 1 
+	FROM THAMGIADT tg
+	WHERE tg.MADT = dt.MADT
+)
+	
+--4
+
+ALTER TABLE KHOA
+ADD DANHGIA nvarchar(15)
+
+GO
+CREATE PROCEDURE sp_ThongKe_Khoa
+@makhoa varchar(4)
+AS 
+BEGIN
+	IF NOT EXISTS (SELECT 1 FROM KHOA k WHERE k.MAKHOA = @makhoa)
+	BEGIN 
+		raiserror('NOT EXISTS', 16, 1)
+		RETURN
+	END
+	
+	DECLARE @dt100 int, @dtTotal int;
+
+
+	SELECT @dtTotal = COUNT(*)
+	FROM DETAI dt
+	JOIN THAMGIADT tg ON tg.MADT = dt.MADT
+	WHERE tg.MAGV IN (SELECT t.MAGV FROM T) OR dt.GVCNDT IN (SELECT t.MAGV FROM T);
+
+	WITH T AS (
+	SELECT gv.MAGV
+	FROM KHOA k
+	JOIN BOMON bm On bm.MAKHOA = k.MAKHOA
+	JOIN GIAOVIEN gv ON gv.MABM = bm.MABM)
+	SELECT @dt100 = COUNT(*)
+	FROM DETAI dt
+	JOIN THAMGIADT tg ON tg.MADT = dt.MADT
+	WHERE (tg.MAGV IN (SELECT t.MAGV FROM T) OR dt.GVCNDT IN (SELECT t.MAGV FROM T))
+		AND dt.KINHPHI > 100
+
+	DECLARE @tile float
+	set @tile = 0
+	if	@dtTotal > 0
+	BEGIN
+		set @tile = @dt100*1.0 / @dtTotal
+	END
+
+	DECLARE @danhgia nvarchar(40)
+	SET @danhgia = CASE 
+                  WHEN @tile > 0.5 THEN N'MẠNH'
+                  ELSE N'Bình thường'
+               END
+
+	update KHOA
+	set DANHGIA = @danhgia
+	WHERE MAKHOA = @makhoa
+
+END
+	
+EXEC sp_ThongKe_Khoa 'CNTT'
+
+SELECT * FROM KHOA

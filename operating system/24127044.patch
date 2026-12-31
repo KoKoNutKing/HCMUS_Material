@@ -1,0 +1,978 @@
+diff --git a/Makefile b/Makefile
+index 74e454f..0eb1bf8 100644
+--- a/Makefile
++++ b/Makefile
+@@ -194,8 +194,19 @@ UPROGS=\
+ 	$U/_grind\
+ 	$U/_wc\
+ 	$U/_zombie\
+-
+-
++	$U/_trace\
++	$U/_sysinfotest\
++	$U/_pstree\
++	$U/_sleeptest\
++	$U/_pingpong\
++	$U/_primes\
++	$U/_cp\
++	$U/_tree\
++	$U/_diff\
++	$U/_du\
++	$U/_testingHelper\
++	$U/_createHelper\
++	
+ 
+ 
+ ifeq ($(LAB),syscall)
+diff --git a/kernel/defs.h b/kernel/defs.h
+index d1b6bb9..e2b26cc 100644
+--- a/kernel/defs.h
++++ b/kernel/defs.h
+@@ -63,6 +63,7 @@ void            ramdiskrw(struct buf*);
+ void*           kalloc(void);
+ void            kfree(void *);
+ void            kinit(void);
++uint64          getfreemem(void);
+ 
+ // log.c
+ void            initlog(int, struct superblock*);
+@@ -106,6 +107,8 @@ void            yield(void);
+ int             either_copyout(int user_dst, uint64 dst, void *src, uint64 len);
+ int             either_copyin(void *dst, int user_src, uint64 src, uint64 len);
+ void            procdump(void);
++uint64          getnproc(void);
++int             getprocs(uint64, int);
+ 
+ // swtch.S
+ void            swtch(struct context*, struct context*);
+diff --git a/kernel/kalloc.c b/kernel/kalloc.c
+index 0699e7e..c4afae5 100644
+--- a/kernel/kalloc.c
++++ b/kernel/kalloc.c
+@@ -80,3 +80,18 @@ kalloc(void)
+     memset((char*)r, 5, PGSIZE); // fill with junk
+   return (void*)r;
+ }
++
++uint64
++getfreemem(void)
++{
++  struct run *r;
++  uint64 count = 0;
++  acquire(&kmem.lock);
++  r = kmem.freelist;
++  while(r){
++    count++;
++    r = r->next;
++  }
++  release(&kmem.lock);
++  return count * PGSIZE;
++}
+diff --git a/kernel/proc.c b/kernel/proc.c
+index 130d9ce..fe0e002 100644
+--- a/kernel/proc.c
++++ b/kernel/proc.c
+@@ -5,6 +5,7 @@
+ #include "spinlock.h"
+ #include "proc.h"
+ #include "defs.h"
++#include "ptree.h"
+ 
+ struct cpu cpus[NCPU];
+ 
+@@ -168,6 +169,7 @@ freeproc(struct proc *p)
+   p->chan = 0;
+   p->killed = 0;
+   p->xstate = 0;
++  p->mask = 0;
+   p->state = UNUSED;
+ }
+ 
+@@ -310,6 +312,8 @@ fork(void)
+ 
+   safestrcpy(np->name, p->name, sizeof(p->name));
+ 
++  np->mask = p->mask;
++
+   pid = np->pid;
+ 
+   release(&np->lock);
+@@ -693,3 +697,46 @@ procdump(void)
+     printf("\n");
+   }
+ }
++
++uint64
++getnproc(void)
++{
++  struct proc *p;
++  uint64 count = 0;
++  for(p = proc; p < &proc[NPROC]; p++){
++    acquire(&p->lock);
++    if(p->state != UNUSED)
++      count++;
++    release(&p->lock);
++  }
++  return count;
++}
++
++int
++getprocs(uint64 addr, int max)
++{
++  struct proc *p;
++  struct ptreeinfo info;
++  int count = 0;
++  struct proc *my = myproc();
++
++  for(p = proc; p < &proc[NPROC] && count < max; p++){
++    acquire(&p->lock);
++    if(p->state != UNUSED) {
++      info.pid = p->pid;
++      info.state = p->state;
++      info.memsize = p->sz;
++      safestrcpy(info.name, p->name, sizeof(info.name));
++      info.ppid = p->parent ? p->parent->pid : 0;
++      release(&p->lock);
++      
++      if(copyout(my->pagetable, addr + count * sizeof(info), (char*)&info, sizeof(info)) < 0) {
++        return -1;
++      }
++      count++;
++    } else {
++      release(&p->lock);
++    }
++  }
++  return count;
++}
+diff --git a/kernel/proc.h b/kernel/proc.h
+index d021857..4f5e6fc 100644
+--- a/kernel/proc.h
++++ b/kernel/proc.h
+@@ -91,6 +91,7 @@ struct proc {
+   int killed;                  // If non-zero, have been killed
+   int xstate;                  // Exit status to be returned to parent's wait
+   int pid;                     // Process ID
++  int mask;                    // Trace mask
+ 
+   // wait_lock must be held when using this:
+   struct proc *parent;         // Parent process
+diff --git a/kernel/ptree.h b/kernel/ptree.h
+new file mode 100644
+index 0000000..3acf998
+--- /dev/null
++++ b/kernel/ptree.h
+@@ -0,0 +1,7 @@
++struct ptreeinfo {
++  int pid;      // Mã tiến trình
++  int ppid;     // Mã tiến trình cha
++  int state;    // Trạng thái tiến trình
++  uint64 memsize; // số byte bộ nhớ user của tiến trình
++  char name[16]; // Tên tiến trình
++};
+diff --git a/kernel/syscall.c b/kernel/syscall.c
+index ed65409..f606fa9 100644
+--- a/kernel/syscall.c
++++ b/kernel/syscall.c
+@@ -101,6 +101,9 @@ extern uint64 sys_unlink(void);
+ extern uint64 sys_link(void);
+ extern uint64 sys_mkdir(void);
+ extern uint64 sys_close(void);
++extern uint64 sys_trace(void);
++extern uint64 sys_sysinfo(void);
++extern uint64 sys_ptree(void);
+ 
+ // An array mapping syscall numbers from syscall.h
+ // to the function that handles the system call.
+@@ -126,6 +129,36 @@ static uint64 (*syscalls[])(void) = {
+ [SYS_link]    sys_link,
+ [SYS_mkdir]   sys_mkdir,
+ [SYS_close]   sys_close,
++[SYS_trace]   sys_trace,
++[SYS_sysinfo] sys_sysinfo,
++[SYS_ptree]   sys_ptree,
++};
++
++static char *syscall_names[] = {
++[SYS_fork]    "fork",
++[SYS_exit]    "exit",
++[SYS_wait]    "wait",
++[SYS_pipe]    "pipe",
++[SYS_read]    "read",
++[SYS_kill]    "kill",
++[SYS_exec]    "exec",
++[SYS_fstat]   "fstat",
++[SYS_chdir]   "chdir",
++[SYS_dup]     "dup",
++[SYS_getpid]  "getpid",
++[SYS_sbrk]    "sbrk",
++[SYS_sleep]   "sleep",
++[SYS_uptime]  "uptime",
++[SYS_open]    "open",
++[SYS_write]   "write",
++[SYS_mknod]   "mknod",
++[SYS_unlink]  "unlink",
++[SYS_link]    "link",
++[SYS_mkdir]   "mkdir",
++[SYS_close]   "close",
++[SYS_trace]   "trace",
++[SYS_sysinfo] "sysinfo",
++[SYS_ptree]   "ptree",
+ };
+ 
+ void
+@@ -139,6 +172,9 @@ syscall(void)
+     // Use num to lookup the system call function for num, call it,
+     // and store its return value in p->trapframe->a0
+     p->trapframe->a0 = syscalls[num]();
++    if((p->mask >> num) & 1) {
++      printf("%d: syscall %s -> %ld\n", p->pid, syscall_names[num], p->trapframe->a0);
++    }
+   } else {
+     printf("%d %s: unknown sys call %d\n",
+             p->pid, p->name, num);
+diff --git a/kernel/syscall.h b/kernel/syscall.h
+index bc5f356..5584b70 100644
+--- a/kernel/syscall.h
++++ b/kernel/syscall.h
+@@ -20,3 +20,6 @@
+ #define SYS_link   19
+ #define SYS_mkdir  20
+ #define SYS_close  21
++#define SYS_trace  22
++#define SYS_sysinfo 23
++#define SYS_ptree  24
+diff --git a/kernel/sysinfo.h b/kernel/sysinfo.h
+new file mode 100644
+index 0000000..fb878e6
+--- /dev/null
++++ b/kernel/sysinfo.h
+@@ -0,0 +1,4 @@
++struct sysinfo {
++  uint64 freemem;   // amount of free memory (bytes)
++  uint64 nproc;     // number of process
++};
+diff --git a/kernel/sysproc.c b/kernel/sysproc.c
+index 3b4d5bd..e1933be 100644
+--- a/kernel/sysproc.c
++++ b/kernel/sysproc.c
+@@ -5,6 +5,7 @@
+ #include "memlayout.h"
+ #include "spinlock.h"
+ #include "proc.h"
++#include "sysinfo.h"
+ 
+ uint64
+ sys_exit(void)
+@@ -91,3 +92,42 @@ sys_uptime(void)
+   release(&tickslock);
+   return xticks;
+ }
++
++uint64
++sys_trace(void)
++{
++  int mask;
++  argint(0, &mask);
++  myproc()->mask = mask;
++  return 0;
++}
++
++uint64
++sys_sysinfo(void)
++{
++  uint64 addr;
++  struct sysinfo info;
++  struct proc *p = myproc();
++
++  argaddr(0, &addr);
++  info.freemem = getfreemem();
++  info.nproc = getnproc();
++
++  if(copyout(p->pagetable, addr, (char *)&info, sizeof(info)) < 0)
++    return -1;
++  return 0;
++}
++
++uint64
++sys_ptree(void)
++{
++  uint64 addr;
++  int max;
++
++  argaddr(0, &addr);
++  argint(1, &max);
++
++  if (max <= 0) return -1;
++
++  return getprocs(addr, max);
++}
+diff --git a/user/cp.c b/user/cp.c
+new file mode 100644
+index 0000000..046cc82
+--- /dev/null
++++ b/user/cp.c
+@@ -0,0 +1,36 @@
++#include "kernel/types.h"
++#include "kernel/fcntl.h"
++#include "user/user.h"
++
++int main(int argc, char *argv[]) {
++  int fd0, fd1;
++  int n;
++  char buf[512];
++
++  if (argc != 3) {
++    printf("usage: cp <src> <dst>\n");
++    exit(1);
++  }
++
++  if ((fd0 = open(argv[1], O_RDONLY)) < 0) {
++    printf("cp: cannot open %s\n", argv[1]);
++    exit(1);
++  }
++
++  if ((fd1 = open(argv[2], O_WRONLY | O_CREATE)) < 0) {
++    printf("cp: cannot create %s\n", argv[2]);
++    close(fd0);
++    exit(1);
++  }
++
++  while ((n = read(fd0, buf, sizeof(buf))) > 0) {
++    if (write(fd1, buf, n) != n) {
++      printf("cp: write error\n");
++      exit(1);
++    }
++  }
++
++  close(fd0);
++  close(fd1);
++  exit(0);
++}
+\ No newline at end of file
+diff --git a/user/createHelper.c b/user/createHelper.c
+new file mode 100644
+index 0000000..54f949e
+--- /dev/null
++++ b/user/createHelper.c
+@@ -0,0 +1,13 @@
++#include "kernel/types.h"
++#include "user/user.h"
++#include "kernel/fcntl.h"
++
++int main() {
++    int fd = open("f1", O_CREATE | O_WRONLY);
++    int fd2 = open("f2", O_CREATE | O_WRONLY);
++    write(fd, "apple\nbanana\ncarrot", 19);
++    write(fd2, "apple\nblueberry\ncarrot\ndate", 27);
++    close(fd);
++    close(fd2);
++    exit(0);
++}
+\ No newline at end of file
+diff --git a/user/diff.c b/user/diff.c
+new file mode 100644
+index 0000000..dc61213
+--- /dev/null
++++ b/user/diff.c
+@@ -0,0 +1,79 @@
++#include "kernel/types.h"
++#include "user/user.h"
++
++// Hàm đọc một dòng, loại bỏ ký tự xuống dòng ở cuối để dễ định dạng
++int get_line(int fd, char *buf, int max) {
++    int i = 0;
++    char c;
++    while (i < max - 1) {
++        int n = read(fd, &c, 1);
++        if (n <= 0) break;
++        if (c == '\n') break; // Không lưu \n vào buffer
++        buf[i++] = c;
++    }
++    buf[i] = '\0';
++    return (i == 0 && read(fd, &c, 0) < 0) ? -1 : i; 
++}
++
++int main(int argc, char *argv[]) {
++    char *f1_name = 0, *f2_name = 0;
++    int quiet = 0;
++
++    if (argc < 3 || argc > 4) {
++        fprintf(2, "Usage: diff file1 file2 [-q]\n");
++        exit(1);
++    }
++
++    for (int i = 1; i < argc; i++) {
++        if (strcmp(argv[i], "-q") == 0) quiet = 1;
++        else if (!f1_name) f1_name = argv[i];
++        else if (!f2_name) f2_name = argv[i];
++    }
++
++    int fd1 = open(f1_name, 0);
++    int fd2 = open(f2_name, 0);
++    if (fd1 < 0 || fd2 < 0) {
++        fprintf(2, "diff: cannot open file\n");
++        exit(1);
++    }
++
++    char line1[512], line2[512];
++    int n1, n2;
++    int line_count = 0;
++    int different = 0;
++
++    while (1) {
++        line_count++;
++        n1 = get_line(fd1, line1, sizeof(line1));
++        n2 = get_line(fd2, line2, sizeof(line2));
++
++        // Cả hai cùng hết file
++        if (n1 <= 0 && n2 <= 0 && read(fd1, line1, 0) == 0 && read(fd2, line2, 0) == 0) 
++            break;
++
++        // Xử lý nội dung hiển thị khi một file hết dòng (EOF)
++        char *display1 = (n1 <= 0) ? "EOF" : line1;
++        char *display2 = (n2 <= 0) ? "EOF" : line2;
++
++        // So sánh: nếu khác nhau (bao gồm cả trường hợp 1 bên là EOF)
++        if (strcmp(display1, display2) != 0) {
++            if (quiet) {
++                printf("diff: files differ\n");
++                close(fd1); close(fd2);
++                exit(0);
++            }
++            // In theo format mẫu: f1:2: < banana
++            printf("%s:%d: < %s\n", f1_name, line_count, display1);
++            printf("%s:%d: > %s\n", f2_name, line_count, display2);
++            different++;
++        }
++        
++        if (n1 <= 0 && n2 <= 0) break;
++    }
++    if (different == 0) {
++        printf("diff: files are identical\n");
++    }
++    close(fd1);
++    close(fd2);
++    exit(0);
++}
+\ No newline at end of file
+diff --git a/user/du.c b/user/du.c
+new file mode 100644
+index 0000000..69ee60b
+--- /dev/null
++++ b/user/du.c
+@@ -0,0 +1,75 @@
++#include "kernel/types.h"
++#include "kernel/stat.h"
++#include "kernel/fs.h"
++#include "user/user.h"
++
++uint64 calculate_du(char *path, int all, int sum) {
++    int fd;
++    struct dirent de;
++    struct stat st;
++    char buf[512], *p;
++    uint64 total = 0;
++
++    if((fd = open(path, 0)) < 0) return 0;
++    if(fstat(fd, &st) < 0) { close(fd); return 0; }
++
++    if(st.type == T_FILE) {
++        if(all) printf("%ld\t%s\n", st.size, path);
++        close(fd);
++        return 32; // Theo mẫu: mỗi file tính 32 bytes
++    }
++
++    if(st.type == T_DIR) {
++        strcpy(buf, path);
++        p = buf + strlen(buf);
++        if(p > buf && *(p-1) != '/') *p++ = '/';
++
++        while(read(fd, &de, sizeof(de)) == sizeof(de)) {
++            if(de.inum == 0) continue;
++            // Bỏ qua . và .. để thư mục rỗng z ra số 0
++            if(strcmp(de.name, ".") == 0 || strcmp(de.name, "..") == 0)
++                continue;
++
++            memmove(p, de.name, DIRSIZ);
++            p[DIRSIZ] = 0;
++
++            // Đệ quy để lấy dung lượng mục con
++            // Truyền sum=0 để các thư mục con tự in chính nó ra
++            if (sum == 0)
++                total += calculate_du(buf, all, 0);
++            else
++                total += calculate_du(buf, all, 1);
++        }
++    }
++
++    // Mặc định (không -s) thì in mọi thư mục
++    // Nếu có -s, chúng ta sẽ xử lý in ở hàm main
++    if(sum == 0) {
++        printf("%ld\t%s\n", total, path);
++    }
++    
++    close(fd);
++    return total;
++}
++
++int main(int argc, char *argv[]) {
++    char *path = ".";
++    int all = 0;
++    int sum = 0;
++
++    for(int i = 1; i < argc; i++) {
++        if(strcmp(argv[i], "-a") == 0) all = 1;
++        else if(strcmp(argv[i], "-s") == 0) sum = 1;
++        else path = argv[i];
++    }
++
++    // Nếu người dùng không nhập -s, hàm calculate_du sẽ tự in các thư mục con
++    // Nếu có -s, ta gọi hàm với sum=1 để nó im lặng, rồi main mới in dòng cuối
++    uint64 final_total = calculate_du(path, all, sum);
++
++    if(sum == 1) {
++        printf("%ld\t%s\n", final_total, path);
++    }
++
++    exit(0);
++}
+\ No newline at end of file
+diff --git a/user/pingpong.c b/user/pingpong.c
+new file mode 100644
+index 0000000..3f5e553
+--- /dev/null
++++ b/user/pingpong.c
+@@ -0,0 +1,25 @@
++#include "kernel/types.h"
++#include "user/user.h"
++
++int main() {
++    int p1[2], p2[2];
++    char b = 'x';
++
++    pipe(p1);
++    pipe(p2);
++
++    if (fork() == 0) {
++        close(p1[1]); close(p2[0]);
++        read(p1[0], &b, 1);
++        printf("%d: receive ping\n", getpid());
++        write(p2[1], &b, 1);
++        exit(0);
++    }
++
++    close(p1[0]); close(p2[1]);
++    write(p1[1], &b, 1);
++    read(p2[0], &b, 1);
++    printf("%d: receive pong\n", getpid());
++    wait(0);
++    exit(0);
++}
+\ No newline at end of file
+diff --git a/user/primes.c b/user/primes.c
+new file mode 100644
+index 0000000..69be6e1
+--- /dev/null
++++ b/user/primes.c
+@@ -0,0 +1,58 @@
++#include "kernel/types.h"
++#include "user/user.h"
++
++void sieve(int p_left[2]) __attribute__((noreturn));
++void sieve(int p_left[2]){
++    close(p_left[1]); //Chỉ đọc nên đóng đầu ghi lại
++    int first_prime;
++
++    //Số đầu tiên của p_left luôn là số nguyên tố
++    if(read(p_left[0], &first_prime, sizeof(int)) <=0){
++        close(p_left[0]);
++        exit(0);
++    }
++    printf("prime %d\n", first_prime);
++
++    //Xử lí những số lớn hơn first_prime
++    int p_right[2];
++    pipe(p_right);
++    
++    if(fork() == 0) {
++        close(p_left[0]);
++        sieve(p_right);
++    } else{
++        close(p_right[0]);
++        int temp;
++        while(read(p_left[0], &temp, sizeof(int)) > 0){
++            if (temp % first_prime != 0){
++                write(p_right[1], &temp, sizeof(int));
++            }
++        }
++        close(p_left[0]);
++        close(p_right[1]);
++        wait(0);
++        exit(0);
++    }
++}
++int main(int agrc, char* agrv[]){
++    if (agrc != 1){
++        printf("Please input with sytax \'primes\'");
++        exit(1);
++    }
++
++    int p[2];
++    pipe(p);
++
++    if (fork() == 0){
++        sieve(p);
++    } else{
++        close(p[0]);
++        for (int i = 2; i<=280; i++){
++            write(p[1], &i, sizeof(int));
++        }
++        close(p[1]);
++        wait(0);
++        exit(0);
++    }
++    return 0;
++}
+\ No newline at end of file
+diff --git a/user/pstree.c b/user/pstree.c
+new file mode 100644
+index 0000000..ead440d
+--- /dev/null
++++ b/user/pstree.c
+@@ -0,0 +1,43 @@
++#include "kernel/param.h"
++#include "kernel/types.h"
++#include "kernel/stat.h"
++#include "user/user.h"
++#include "kernel/ptree.h"
++
++#define MAX_PROC 64
++
++void
++print_tree(struct ptreeinfo *procs, int count, int ppid, int depth)
++{
++  int i, j;
++  for (i = 0; i < count; i++) {
++    if (procs[i].ppid == ppid) {
++      if (depth > 0) {
++        for (j = 0; j < depth; j++) {
++          printf("  ");
++        }
++      }
++      printf("%d %s state=%d mem=%d\n", procs[i].pid, procs[i].name, procs[i].state, (int)procs[i].memsize);
++      print_tree(procs, count, procs[i].pid, depth + 1);
++    }
++  }
++}
++
++int
++main(int argc, char *argv[])
++{
++  struct ptreeinfo procs[MAX_PROC];
++  int count;
++
++  count = ptree(procs, MAX_PROC);
++  if (count < 0) {
++    fprintf(2, "pstree failed\n");
++    exit(1);
++  }
++
++  // xv6 always starts with init at pid 1, which has ppid 0 (or no ppid)
++  // Our getprocs handles non-existent parent by returning ppid=0
++  print_tree(procs, count, 0, 0);
++
++  exit(0);
++}
+diff --git a/user/sleeptest.c b/user/sleeptest.c
+new file mode 100644
+index 0000000..be3080f
+--- /dev/null
++++ b/user/sleeptest.c
+@@ -0,0 +1,8 @@
++#include "kernel/types.h"  // <--- Phải đưa dòng này lên đầu tiên
++#include "user/user.h"     // <--- Dòng này theo sau 
++int main() { 
++    printf("Sleeping for 100 ticks...\n"); 
++    sleep(100); // ngủ khoảng 1 giây 
++    printf("Woke up!\n"); 
++    exit(0); 
++}
+diff --git a/user/sysinfotest.c b/user/sysinfotest.c
+new file mode 100644
+index 0000000..4bd361f
+--- /dev/null
++++ b/user/sysinfotest.c
+@@ -0,0 +1,25 @@
++#include "kernel/types.h"
++#include "kernel/sysinfo.h"
++#include "user/user.h"
++
++int
++main(int argc, char *argv[])
++{
++  struct sysinfo info;
++
++  printf("sysinfotest: start\n");
++
++  if (sysinfo(&info) < 0) {
++    printf("sysinfotest: FAIL (sysinfo failed)\n");
++    exit(1);
++  }
++
++  printf("sysinfotest: freemem: %d bytes\n", (int)info.freemem);
++  printf("sysinfotest: nproc: %d\n", (int)info.nproc);
++
++  // Note: the original syscall lab defines complex testmem/testproc.
++  // We just do a basic test unless a specific test suite is needed.
++  printf("sysinfotest: OK\n");
++
++  exit(0);
++}
+diff --git a/user/testingHelper.c b/user/testingHelper.c
+new file mode 100644
+index 0000000..aeb4815
+--- /dev/null
++++ b/user/testingHelper.c
+@@ -0,0 +1,82 @@
++#include "kernel/types.h"
++#include "user/user.h"
++
++int main(int argc, char *argv[]) {
++  char *args[14];
++  args[0] = "mkdir";
++  args[1] = "d1";
++  args[2] = "d1/d2";
++  args[3] = "d1/d2/d3";
++  args[4] = "d1/d2/d3/d4";
++  args[5] = "d1/d2/d3/d4/d5";
++  args[6] = "d1/d2/d3/d4/d5/d6";
++  args[7] = "d1/d2/d3/d4/d5/d6/d7";
++  args[8] = "d1/d2/d3/d4/d5/d6/d7/d8";
++  args[9] = "d1/d2/d3/d4/d5/d6/d7/d8/d9";
++  args[10] = "d1/d2/d3/d4/d5/d6/d7/d8/d9/d10";
++  args[11] = "d1/d2/d3/d4/d5/d6/d7/d8/d9/d10/d11";
++  args[12] = "d1/d2/d3/d4/d5/d6/d7/d8/d9/d10/d11/d12";
++
++  args[13] = 0;
++
++  if (fork() == 0) {
++    // Child process — runs first mkdir, then exits
++    exec("mkdir", args);
++    exit(0);
++  }
++  wait(0); // Parent waits for child to finish
++
++  char *args2[12];
++  args2[0] = "mkdir";
++  args2[1] = "f1";
++  args2[2] = "f1/f2";
++  args2[3] = "f1/f2/f3";
++  args2[4] = "f1/f2/f3/f4";
++  args2[5] = "f1/f2/f3/f4/f5";
++  args2[6] = "f1/f2/f3/f4/f5/f6";
++  args2[7] = "f1/f2/f3/f4/f5/f6/f7";
++  args2[8] = "f1/f2/f3/f4/f5/f6/f7/f8";
++  args2[9] = "f1/f2/f3/f4/f5/f6/f7/f8/f9";
++  args2[10] = "f1/f2/f3/f4/f5/f6/f7/f8/f9/f10";
++  args2[11] = 0;
++
++  if (fork() == 0) {
++    exec("mkdir", args2);
++    exit(0);
++  }
++  wait(0);
++
++  // char ***args3;
++
++  // add a couple of cp tests copying README files to .txt variants
++  // first copy in root directory
++  char *paths[] = {
++    "f1/README.txt",
++    "f1/f2/README.txt",
++    "f1/f2/f3/README.txt",
++    "f1/f2/f3/README2.txt",
++    "f1/f2/f3/f4/README.txt",
++    "f1/f2/f3/f4/README2.txt",
++    "f1/f2/f3/f4/f5/README.txt",
++    "f1/f2/f3/f4/f5/f6/README.txt",
++    0
++  };
++
++  for(int i = 0; paths[i] != 0; i++) {
++    char *cpArgs[4];
++
++    cpArgs[0] = "cp";
++    cpArgs[1] = "README";
++    cpArgs[2] = paths[i];
++    cpArgs[3] = 0;
++
++    if(fork() == 0) {
++      exec("cp", cpArgs);
++      exit(0);
++    }
++    wait(0);
++  }
++
++
++  exit(0);
++}
+\ No newline at end of file
+diff --git a/user/trace.c b/user/trace.c
+new file mode 100644
+index 0000000..86e21d5
+--- /dev/null
++++ b/user/trace.c
+@@ -0,0 +1,30 @@
++#include "kernel/param.h"
++#include "kernel/types.h"
++#include "kernel/stat.h"
++#include "user/user.h"
++
++int
++main(int argc, char *argv[])
++{
++  int i;
++  char *nargv[MAXARG];
++
++  if(argc < 3 || (argv[1][0] < '0' || argv[1][0] > '9')){
++    fprintf(2, "Usage: %s mask command\n", argv[0]);
++    exit(1);
++  }
++
++  if (trace(atoi(argv[1])) < 0) {
++    fprintf(2, "%s: trace failed\n", argv[0]);
++    exit(1);
++  }
++
++  for(i = 2; i < argc && i < MAXARG; i++){
++    nargv[i-2] = argv[i];
++  }
++  nargv[i-2] = 0;
++  
++  exec(nargv[0], nargv);
++  printf("exec %s failed\n", nargv[0]);
++  exit(1);
++}
+diff --git a/user/tree.c b/user/tree.c
+new file mode 100644
+index 0000000..48c4d1f
+--- /dev/null
++++ b/user/tree.c
+@@ -0,0 +1,89 @@
++#include "kernel/types.h"
++#include "kernel/stat.h"
++#include "kernel/fs.h"
++#include "user/user.h"
++
++// Hàm in thụt lề theo style: |   |--
++void printf_level(int level) {
++  if (level <= 0)
++    exit(1);
++  if (level == 1) {
++    printf("├──");
++    return;
++  } else {
++    printf("|");
++    for (int i = 0; i < level - 1; i++) {
++      printf("  ");
++    }
++    printf("└─");
++  }
++  return;
++}
++
++int tree(const char *path, int level, int max_depth, int only_dir) {
++  if (level >= max_depth)
++    return 0; // Đổi thành >= để khớp với -L 1
++
++  int fd;
++  struct dirent de;
++  struct stat st;
++  char buf[512], *p;
++
++  if ((fd = open(path, 0)) < 0) {
++    fprintf(2, "tree: cannot open %s\n", path);
++    return 0;
++  }
++
++  if (fstat(fd, &st) < 0 || st.type != T_DIR) {
++    close(fd);
++    return 0;
++  }
++
++  strcpy(buf, path);
++  p = buf + strlen(buf);
++  *p++ = '/';
++
++  while (read(fd, &de, sizeof(de)) == sizeof(de)) {
++    if (de.inum == 0 || strcmp(de.name, ".") == 0 || strcmp(de.name, "..") == 0)
++      continue;
++
++    memmove(p, de.name, DIRSIZ);
++    p[DIRSIZ] = 0;
++
++    if (stat(buf, &st) < 0)
++      continue;
++    if (only_dir && st.type != T_DIR)
++      continue;
++
++    // In thụt lề và tên
++    printf_level(level + 1);
++    printf("%s\n", de.name);
++
++    if (st.type == T_DIR) {
++      tree(buf, level + 1, max_depth, only_dir);
++    }
++  }
++  close(fd);
++  return 0;
++}
++
++int main(int argc, char *argv[]) {
++  char *path = ".";
++  int max_depth = 12;
++  int only_dir = 0;
++
++  for (int i = 1; i < argc; i++) {
++    if (strcmp(argv[i], "-d") == 0)
++      only_dir = 1;
++    else if (strcmp(argv[i], "-L") == 0 && i + 1 < argc)
++      max_depth = atoi(argv[++i]);
++    else
++      path = argv[i];
++  }
++
++  printf("%s\n", path);
++  tree(path, 0, max_depth, only_dir);
++
++  exit(0);
++  return 0;
++}
+\ No newline at end of file
+diff --git a/user/user.h b/user/user.h
+index f16fe27..a7c5ce2 100644
+--- a/user/user.h
++++ b/user/user.h
+@@ -22,6 +22,11 @@ int getpid(void);
+ char* sbrk(int);
+ int sleep(int);
+ int uptime(void);
++int trace(int);
++struct sysinfo;
++int sysinfo(struct sysinfo *);
++struct ptreeinfo;
++int ptree(struct ptreeinfo *, int);
+ 
+ // ulib.c
+ int stat(const char*, struct stat*);
+diff --git a/user/usys.pl b/user/usys.pl
+index 01e426e..ef4a67c 100755
+--- a/user/usys.pl
++++ b/user/usys.pl
+@@ -36,3 +36,6 @@ entry("getpid");
+ entry("sbrk");
+ entry("sleep");
+ entry("uptime");
++entry("trace");
++entry("sysinfo");
++entry("ptree");

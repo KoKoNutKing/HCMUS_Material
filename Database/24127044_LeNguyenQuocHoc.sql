@@ -1,0 +1,8 @@
+﻿-- MSSV: 24127044
+-- Ten: Lê Nguyễn Quốc Học
+
+use QuanLyDeTai
+
+GO
+DROP DATABASE IF EXISTS DB_24127044_MD;
+GO

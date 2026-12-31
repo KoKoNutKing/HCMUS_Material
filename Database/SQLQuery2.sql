@@ -1,0 +1,68 @@
+﻿IF DB_ID('QLKHACHSAN') IS NOT NULL
+BEGIN
+    DROP DATABASE QLKHACHSAN
+END
+GO
+
+CREATE DATABASE QLKHACHSAN
+GO
+
+USE QLKHACHSAN
+GO
+
+CREATE TABLE PHONG
+(
+    MaPhong CHAR(5) PRIMARY KEY,
+    Tinh NVARCHAR(10),
+    LoaiPhong NVARCHAR(30),
+    DonGia INT
+)
+GO
+
+CREATE TABLE KHACH
+(
+    MaKH CHAR(5) PRIMARY KEY,
+    HoTen NVARCHAR(50),
+    DiaChi NVARCHAR(100),
+    Dien VARCHAR(15)
+)
+GO
+
+CREATE TABLE DATPHONG
+(
+    Ma INT PRIMARY KEY,
+    MaKH CHAR(5),
+    MaPhong CHAR(5),
+    NgayDP DATE,
+    NgayTra DATE NULL,
+    ThanhTien INT NULL,
+    CONSTRAINT FK_DATPHONG_KHACH FOREIGN KEY (MaKH) REFERENCES KHACH(MaKH),
+    CONSTRAINT FK_DATPHONG_PHONG FOREIGN KEY (MaPhong) REFERENCES PHONG(MaPhong)
+)
+GO
+
+INSERT INTO PHONG (MaPhong, Tinh, LoaiPhong, DonGia)
+VALUES
+('P001', N'Rãnh', N'Phòng đơn', 300000),
+('P002', N'Rãnh', N'Phòng đôi', 500000),
+('P003', N'Bận',  N'Phòng VIP', 900000),
+('P004', N'Rãnh', N'Phòng VIP', 850000),
+('P005', N'Bận',  N'Phòng đơn', 320000)
+GO
+
+INSERT INTO KHACH (MaKH, HoTen, DiaChi, Dien)
+VALUES
+('K001', N'Nguyễn Văn An', N'TP.HCM', '0901111111'),
+('K002', N'Trần Thị Bình', N'Đồng Nai', '0902222222'),
+('K003', N'Lê Minh Châu', N'Bình Dương', '0903333333'),
+('K004', N'Phạm Gia Huy', N'Cần Thơ', '0904444444'),
+('K005', N'Võ Thu Hà', N'Long An', '0905555555')
+GO
+
+INSERT INTO DATPHONG (Ma, MaKH, MaPhong, NgayDP, NgayTra, ThanhTien)
+VALUES
+(1, 'K001', 'P003', '2026-04-01', NULL, NULL),
+(2, 'K002', 'P005', '2026-04-02', NULL, NULL)
+GO
+
+SELECT * FROM DATPHONG

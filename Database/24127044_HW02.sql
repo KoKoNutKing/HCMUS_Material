@@ -1,0 +1,358 @@
+﻿CREATE DATABASE QuanLyDeTai
+
+GO
+
+use QuanLyDeTai
+CREATE TABLE GIAOVIEN (
+	MAGV char(3),
+	HOTEN nvarchar(50),
+	LUONG float,
+	PHAI nvarchar(3)	CHECK(Phai IN ('Nam', N'Nữ')),
+	NGSINH DATE NOT NULL,
+	DIACHI nvarchar(100),
+	GVQLCM char(3),
+	MABM varchar(5),
+	PRIMARY KEY (MAGV)
+)
+
+CREATE TABLE BOMON (
+	MABM varchar(5),
+	TENBM nvarchar(50),
+	PHONG char(3),
+	DIENTHOAI char(10),
+	TRUONGBM char(3),
+	MAKHOA varchar(5),
+	NGAYNHANCHUC DATE,
+	PRIMARY KEY (MABM)
+)
+
+CREATE TABLE DETAI (
+	MADT char(3),
+	TENDT nvarchar(50),
+	CAPQL nvarchar(10),
+	KINHPHI float,
+	NGAYBD date not null,
+	NGAYKT date not null,
+	MACD char(4),
+	GVCNDT char(3),
+	PRIMARY KEY (MADT)
+)
+
+CREATE TABLE CONGVIEC (
+	MADT char(3),
+	SOTT int,
+	TENCV nvarchar(50),
+	NGAYBD date not null,
+	NGAYKT date not null,
+	PRIMARY KEY (MADT, SOTT)
+)
+
+CREATE TABLE KHOA (
+	MAKHOA varchar(5),
+	TENKHOA nvarchar(50),
+	NAMTL smallint,
+	PHONG char(3),
+	DIENTHOAI char(10),
+	TRUONGKHOA char(3),
+	NGAYNHANCHUC date,
+	PRIMARY KEY (MAKHOA)
+)
+
+CREATE TABLE THAMGIADT (
+	MAGV char(3),
+	MADT char(3),
+	STT int,
+	PHUCAP float,
+	KETQUA nvarchar(10) CHECK(KETQUA IN (N'Đạt', N'Chưa Đạt') OR KETQUA is null),
+	PRIMARY KEY (MAGV, MADT, STT)
+)
+
+CREATE TABLE CHUDE (
+	MACD char(4),
+	TENCD nvarchar(50),
+	PRIMARY KEY (MACD)
+)
+
+CREATE TABLE GV_DT (
+	MAGV char(3),
+	DIENTHOAI char(10),
+	PRIMARY KEY (MAGV, DIENTHOAI)
+)
+
+CREATE TABLE NGUOITHAN (
+	MAGV char(3),
+	TEN nvarchar(50),
+	NGSINH date not null,
+	PHAI nvarchar(3)	CHECK(Phai IN ('Nam', N'Nữ')),
+	PRIMARY KEY (MAGV, TEN)
+)
+
+GO
+
+ALTER TABLE GIAOVIEN
+ADD FOREIGN KEY (MABM) REFERENCES BOMON(MABM)
+
+ALTER TABLE GIAOVIEN
+ADD FOREIGN KEY (GVQLCM) REFERENCES GIAOVIEN(MAGV)
+
+GO
+
+ALTER TABLE BOMON
+ADD FOREIGN KEY (MAKHOA) REFERENCES KHOA(MAKHOA)
+
+ALTER TABLE BOMON
+ADD FOREIGN KEY (TRUONGBM) REFERENCES GIAOVIEN(MAGV)
+
+GO
+
+ALTER TABLE KHOA
+ADD FOREIGN KEY (TRUONGKHOA) REFERENCES GIAOVIEN(MAGV)
+
+ALTER TABLE THAMGIADT
+ADD FOREIGN KEY (MAGV) REFERENCES GIAOVIEN(MAGV)
+
+ALTER TABLE THAMGIADT
+ADD FOREIGN KEY (MADT, STT) REFERENCES CONGVIEC(MADT, SOTT)
+
+ALTER TABLE CONGVIEC
+ADD FOREIGN KEY (MADT) REFERENCES DETAI(MADT)
+
+ALTER TABLE DETAI
+ADD FOREIGN KEY (MACD) REFERENCES CHUDE(MACD)
+
+ALTER TABLE DETAI
+ADD FOREIGN KEY (GVCNDT) REFERENCES GIAOVIEN(MAGV)
+
+ALTER TABLE NGUOITHAN
+ADD FOREIGN KEY (MAGV) REFERENCES GIAOVIEN(MAGV)
+
+ALTER TABLE GV_DT
+ADD FOREIGN KEY (MAGV) REFERENCES GIAOVIEN(MAGV)
+
+GO
+
+-- =============================================
+-- TẠO BẢNG (nếu chưa có) - theo đúng lược đồ
+-- =============================================
+
+-- 1. CHUDE (độc lập)
+CREATE TABLE CHUDE (
+    MACD    VARCHAR(10) PRIMARY KEY,
+    TENCD   NVARCHAR(100)
+);
+
+-- 2. KHOA (TRUONGKHOA FK -> GIAOVIEN, thêm sau)
+CREATE TABLE KHOA (
+    MAKHOA          VARCHAR(10) PRIMARY KEY,
+    TENKHOA         NVARCHAR(100),
+    NAMTL           INT,
+    PHONG           VARCHAR(10),
+    DIENTHOAI       VARCHAR(15),
+    TRUONGKHOA      VARCHAR(10),   -- FK -> GIAOVIEN(MAGV), thêm sau
+    NGAYNHANCHUC    DATE
+);
+
+-- 3. BOMON (TRUONGBM FK -> GIAOVIEN, MAKHOA FK -> KHOA)
+CREATE TABLE BOMON (
+    MABM            VARCHAR(10) PRIMARY KEY,
+    TENBM           NVARCHAR(100),
+    PHONG           VARCHAR(10),
+    DIENTHOAI       VARCHAR(15),
+    TRUONGBM        VARCHAR(10),   -- FK -> GIAOVIEN(MAGV), thêm sau
+    MAKHOA          VARCHAR(10),
+    NGAYNHANCHUC    DATE,
+    CONSTRAINT FK_BOMON_KHOA FOREIGN KEY (MAKHOA) REFERENCES KHOA(MAKHOA)
+);
+
+-- 4. GIAOVIEN (MABM FK -> BOMON, GVQLCM FK -> GIAOVIEN)
+CREATE TABLE GIAOVIEN (
+    MAGV    VARCHAR(10) PRIMARY KEY,
+    HOTEN   NVARCHAR(100),
+    LUONG   DECIMAL(10,1),
+    PHAI    NVARCHAR(5),
+    NGSINH  DATE,
+    DIACHI  NVARCHAR(200),
+    GVQLCM  VARCHAR(10),   -- FK -> GIAOVIEN(MAGV) tự tham chiếu
+    MABM    VARCHAR(10),
+    CONSTRAINT FK_GV_BOMON  FOREIGN KEY (MABM)   REFERENCES BOMON(MABM),
+    CONSTRAINT FK_GV_GVQLCM FOREIGN KEY (GVQLCM) REFERENCES GIAOVIEN(MAGV)
+);
+
+-- Thêm FK TRUONGKHOA và TRUONGBM sau khi có GIAOVIEN
+ALTER TABLE KHOA  ADD CONSTRAINT FK_KHOA_TRUONGKHOA FOREIGN KEY (TRUONGKHOA) REFERENCES GIAOVIEN(MAGV);
+ALTER TABLE BOMON ADD CONSTRAINT FK_BOMON_TRUONGBM  FOREIGN KEY (TRUONGBM)   REFERENCES GIAOVIEN(MAGV);
+
+-- 5. GV_DT (FK -> GIAOVIEN)
+CREATE TABLE GV_DT (
+    MAGV        VARCHAR(10),
+    DIENTHOAI   VARCHAR(15),
+    PRIMARY KEY (MAGV, DIENTHOAI),
+    CONSTRAINT FK_GVDT_GV FOREIGN KEY (MAGV) REFERENCES GIAOVIEN(MAGV)
+);
+
+-- 6. NGUOITHAN (FK -> GIAOVIEN)
+CREATE TABLE NGUOITHAN (
+    MAGV    VARCHAR(10),
+    TEN     NVARCHAR(50),
+    NGSINH  DATE,
+    PHAI    NVARCHAR(5),
+    PRIMARY KEY (MAGV, TEN),
+    CONSTRAINT FK_NT_GV FOREIGN KEY (MAGV) REFERENCES GIAOVIEN(MAGV)
+);
+
+-- 7. DETAI (FK -> CHUDE, FK -> GIAOVIEN)
+CREATE TABLE DETAI (
+    MADT    VARCHAR(10) PRIMARY KEY,
+    TENDT   NVARCHAR(200),
+    CAPQL   NVARCHAR(50),
+    KINHPHI DECIMAL(10,1),
+    NGAYBD  DATE,
+    NGAYKT  DATE,
+    MACD    VARCHAR(10),
+    GVCNDT  VARCHAR(10),
+    CONSTRAINT FK_DT_CHUDE  FOREIGN KEY (MACD)   REFERENCES CHUDE(MACD),
+    CONSTRAINT FK_DT_GVCNDT FOREIGN KEY (GVCNDT) REFERENCES GIAOVIEN(MAGV)
+);
+
+-- 8. CONGVIEC (FK -> DETAI)
+CREATE TABLE CONGVIEC (
+    MADT    VARCHAR(10),
+    SOTT    INT,
+    TENCV   NVARCHAR(100),
+    NGAYBD  DATE,
+    NGAYKT  DATE,
+    PRIMARY KEY (MADT, SOTT),
+    CONSTRAINT FK_CV_DETAI FOREIGN KEY (MADT) REFERENCES DETAI(MADT)
+);
+
+-- 9. THAMGIADT (FK -> GIAOVIEN, DETAI, CONGVIEC)
+CREATE TABLE THAMGIADT (
+    MAGV    VARCHAR(10),
+    MADT    VARCHAR(10),
+    STT     INT,
+    PHUCAP  DECIMAL(5,1),
+    KETQUA  NVARCHAR(50),
+    PRIMARY KEY (MAGV, MADT, STT),
+    CONSTRAINT FK_TG_GV FOREIGN KEY (MAGV)        REFERENCES GIAOVIEN(MAGV),
+    CONSTRAINT FK_TG_CV FOREIGN KEY (MADT, STT)   REFERENCES CONGVIEC(MADT, SOTT)
+);
+
+
+-- =============================================
+-- INSERT DỮ LIỆU
+-- =============================================
+
+-- 1. CHUDE
+INSERT INTO CHUDE VALUES
+('NCPT', N'Nghiên cứu phát triển'),
+('QLGD', N'Quản lý giáo dục'),
+('UDCN', N'Ứng dụng công nghệ');
+
+-- 2. KHOA (TRUONGKHOA = NULL trước)
+INSERT INTO KHOA (MAKHOA, TENKHOA, NAMTL, PHONG, DIENTHOAI, TRUONGKHOA, NGAYNHANCHUC) VALUES
+('CNTT', N'Công nghệ thông tin', 1995, 'B11', '0838123456', NULL, '2005-02-20'),
+('HH',   N'Hóa học',             1980, 'B41', '0838456456', NULL, '2001-10-15'),
+('SH',   N'Sinh học',            1980, 'B31', '0838454545', NULL, '2000-10-11'),
+('VL',   N'Vật lý',              1976, 'B21', '0838223223', NULL, '2003-09-18');
+
+-- 3. BOMON (TRUONGBM = NULL trước)
+INSERT INTO BOMON (MABM, TENBM, PHONG, DIENTHOAI, TRUONGBM, MAKHOA, NGAYNHANCHUC) VALUES
+('CNTT', N'Công nghệ tri thức',  'B15', '0838126126', NULL, 'CNTT', NULL),
+('HHC',  N'Hóa hữu cơ',         'B44', '838222222',  NULL, 'HH',   NULL),
+('HL',   N'Hóa lý',              'B42', '0838878787', NULL, 'HH',   NULL),
+('HPT',  N'Hóa phân tích',       'B43', '0838777777', NULL, 'HH',   '2007-10-15'),
+('HTTT', N'Hệ thống thông tin',  'B13', '0838125125', NULL, 'CNTT', '2004-09-20'),
+('MMT',  N'Mạng máy tính',       'B16', '0838676767', NULL, 'CNTT', '2005-05-15'),
+('SH',   N'Sinh hóa',            'B33', '0838898989', NULL, 'SH',   NULL),
+('VLDT', N'Vật lý điện tử',     'B23', '0838234234', NULL, 'VL',   NULL),
+('VLUD', N'Vật lý ứng dụng',    'B24', '0838454545', NULL, 'VL',   '2006-02-18'),
+('VS',   N'Vi sinh',             'B32', '0838909090', NULL, 'SH',   '2007-01-01');
+
+-- 4. GIAOVIEN
+INSERT INTO GIAOVIEN VALUES
+('001', N'Nguyễn Hoài An',   2000.0, N'Nam', '1973-02-15', N'25/3 Lạc Long Quân, Q.10, TP HCM',         NULL,  'MMT'),
+('002', N'Trần Trà Hương',   2500.0, N'Nữ',  '1960-06-20', N'125 Trần Hưng Đạo, Q.1, TP HCM',          NULL,  'HTTT'),
+('003', N'Nguyễn Ngọc Ánh', 2200.0, N'Nữ',  '1975-05-11', N'12/21 Võ Văn Ngân Thủ Đức, TP HCM',       '002', 'HTTT'),
+('004', N'Trương Nam Sơn',   2300.0, N'Nam', '1959-06-20', N'215 Lý Thường Kiệt, TP Biên Hòa',          NULL,  'VS'),
+('005', N'Lý Hoàng Hà',     2500.0, N'Nam', '1954-10-23', N'22/5 Nguyễn Xí, Q.Bình Thạnh, TP HCM',    NULL,  'VLDT'),
+('006', N'Trần Bạch Tuyết', 1500.0, N'Nữ',  '1980-05-20', N'127 Hùng Vương, TP Mỹ Tho',               '004', 'VS'),
+('007', N'Nguyễn An Trung', 2100.0, N'Nam', '1976-06-05', N'234 3/2, TP Biên Hòa',                     NULL,  'HPT'),
+('008', N'Trần Trung Hiếu', 1800.0, N'Nam', '1977-08-06', N'22/11 Lý Thường Kiệt, TP Mỹ Tho',         '007', 'HPT'),
+('009', N'Trần Hoàng Nam',  2000.0, N'Nam', '1975-11-22', N'234 Trần Não, An Phú, TP HCM',             '001', 'MMT'),
+('010', N'Phạm Nam Thanh',  1500.0, N'Nam', '1980-12-12', N'221 Hùng Vương, Q.5, TP HCM',              '007', 'HPT');
+
+-- 5. UPDATE TRUONGKHOA và TRUONGBM
+UPDATE KHOA SET TRUONGKHOA = '002', NGAYNHANCHUC = '2005-02-20' WHERE MAKHOA = 'CNTT';
+UPDATE KHOA SET TRUONGKHOA = '007', NGAYNHANCHUC = '2001-10-15' WHERE MAKHOA = 'HH';
+UPDATE KHOA SET TRUONGKHOA = '004', NGAYNHANCHUC = '2000-10-11' WHERE MAKHOA = 'SH';
+UPDATE KHOA SET TRUONGKHOA = '005', NGAYNHANCHUC = '2003-09-18' WHERE MAKHOA = 'VL';
+
+UPDATE BOMON SET TRUONGBM = '007', NGAYNHANCHUC = '2007-10-15' WHERE MABM = 'HPT';
+UPDATE BOMON SET TRUONGBM = '002', NGAYNHANCHUC = '2004-09-20' WHERE MABM = 'HTTT';
+UPDATE BOMON SET TRUONGBM = '001', NGAYNHANCHUC = '2005-05-15' WHERE MABM = 'MMT';
+UPDATE BOMON SET TRUONGBM = '005', NGAYNHANCHUC = '2006-02-18' WHERE MABM = 'VLUD';
+UPDATE BOMON SET TRUONGBM = '004', NGAYNHANCHUC = '2007-01-01' WHERE MABM = 'VS';
+
+-- 6. GV_DT
+INSERT INTO GV_DT VALUES
+('001', '0838912112'),
+('001', '0903123123'),
+('002', '0913454545'),
+('003', '0838121212'),
+('003', '0903656565'),
+('003', '0937125125'),
+('006', '0937888888'),
+('008', '0653717171'),
+('008', '0913232323');
+
+-- 7. NGUOITHAN
+INSERT INTO NGUOITHAN VALUES
+('001', N'Hùng',   '1990-01-14', N'Nam'),
+('001', N'Thùy',   '1994-12-08', N'Nữ'),
+('003', N'Hà',     '1998-09-03', N'Nữ'),
+('003', N'Thu',    '1998-09-03', N'Nữ'),
+('007', N'Mai',    '2003-03-26', N'Nữ'),
+('007', N'Vy',     '2000-02-14', N'Nữ'),
+('008', N'Nam',    '1991-05-06', N'Nam'),
+('009', N'An',     '1996-08-19', N'Nam'),
+('010', N'Nguyệt', '2006-01-14', N'Nữ');
+
+-- 8. DETAI
+INSERT INTO DETAI VALUES
+('001', N'HTTT quản lý các trường ĐH',             N'ĐHQG',     20.0,   '2007-10-20', '2008-10-20', 'QLGD', '002'),
+('002', N'HTTT quản lý giáo vụ cho một Khoa',      N'Trường',   20.0,   '2000-10-12', '2001-10-12', 'QLGD', '002'),
+('003', N'Nghiên cứu chế tạo sợi Nanô Platin',     N'ĐHQG',     300.0,  '2008-05-15', '2010-05-15', 'NCPT', '005'),
+('004', N'Tạo vật liệu sinh học bằng màng ối người',N'Nhà nước', 100.0,  '2007-01-01', '2009-12-31', 'NCPT', '004'),
+('005', N'Ứng dụng hóa học xanh',                  N'Trường',   200.0,  '2003-10-10', '2004-12-10', 'UDCN', '007'),
+('006', N'Nghiên cứu tế bào gốc',                  N'Nhà nước', 4000.0, '2006-10-20', '2009-10-20', 'NCPT', '004'),
+('007', N'HTTT quản lý thu viện ở các trường ĐH',  N'Trường',   20.0,   '2009-05-10', '2010-05-10', 'QLGD', '001');
+
+-- 9. CONGVIEC
+INSERT INTO CONGVIEC VALUES
+('001', 1, N'Khởi tạo và Lập kế hoạch', '2007-10-20', '2008-12-20'),
+('001', 2, N'Xác định yêu cầu',          '2008-12-21', '2008-03-21'),
+('001', 3, N'Phân tích hệ thống',        '2008-03-22', '2008-05-22'),
+('001', 4, N'Thiết kế hệ thống',         '2008-05-23', '2008-06-23'),
+('001', 5, N'Cài đặt thử nghiệm',        '2008-06-24', '2008-10-20'),
+('002', 1, N'Khởi tạo và Lập kế hoạch', '2009-05-10', '2009-07-10'),
+('002', 2, N'Xác định yêu cầu',          '2009-07-11', '2009-10-11'),
+('002', 3, N'Phân tích hệ thống',        '2009-10-12', '2009-12-20'),
+('002', 4, N'Thiết kế hệ thống',         '2009-12-21', '2010-03-22'),
+('002', 5, N'Cài đặt thử nghiệm',        '2010-03-23', '2010-05-10'),
+('006', 1, N'Lấy mẫu',                   '2006-10-20', '2007-02-20'),
+('006', 2, N'Nuôi cấy',                  '2007-02-21', '2008-08-21');
+
+-- 10. THAMGIADT
+INSERT INTO THAMGIADT VALUES
+('001', '002', 1, 0.0, NULL),
+('001', '002', 2, 2.0, NULL),
+('002', '001', 4, 2.0, N'Đạt'),
+('003', '001', 1, 1.0, N'Đạt'),
+('003', '001', 2, 0.0, N'Đạt'),
+('003', '001', 4, 1.0, N'Đạt'),
+('003', '002', 2, 0.0, NULL),
+('004', '006', 1, 0.0, N'Đạt'),
+('004', '006', 2, 1.0, N'Đạt'),
+('006', '006', 2, 1.5, N'Đạt'),
+('009', '002', 3, 0.5, NULL),
+('009', '002', 4, 1.5, NULL);

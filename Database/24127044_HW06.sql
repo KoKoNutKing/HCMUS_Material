@@ -1,0 +1,358 @@
+﻿USE QuanLyDeTai
+
+-- Q58
+SELECT gv.HOTEN
+FROM GIAOVIEN gv, THAMGIADT tg1
+WHERE gv.MAGV = tg1.MAGV
+AND NOT EXISTS (
+    (SELECT MACD FROM CHUDE)
+    EXCEPT
+    (SELECT dt.MACD
+     FROM THAMGIADT tg2, DETAI dt
+     WHERE tg2.MAGV = tg1.MAGV
+       AND tg2.MADT = dt.MADT)
+)
+
+SELECT gv.HOTEN
+FROM GIAOVIEN gv, THAMGIADT tg1
+WHERE gv.MAGV = tg1.MAGV
+AND NOT EXISTS (
+    SELECT * FROM CHUDE cd 
+    WHERE NOT EXISTS (
+        SELECT dt.MACD FROM THAMGIADT tg2, DETAI dt
+        WHERE dt.MADT = tg2.MADT 
+            AND tg1.MADT = tg2.MADT 
+            AND dt.MACD = cd.MACD
+    )
+)
+
+SELECT GV.HOTEN
+FROM GIAOVIEN GV, THAMGIADT TG, DETAI DT
+WHERE GV.MAGV = TG.MAGV
+  AND TG.MADT = DT.MADT
+GROUP BY GV.MAGV, GV.HOTEN
+HAVING COUNT(DISTINCT DT.MACD) = (
+    SELECT COUNT(*) FROM CHUDE
+)
+
+
+--Q59
+SELECT dt.TENDT
+FROM DETAI dt
+WHERE NOT EXISTS (
+    SELECT gv.MAGV
+    FROM GIAOVIEN gv
+    WHERE gv.MABM = 'HTTT'
+    EXCEPT
+    SELECT tg.MAGV
+    FROM THAMGIADT tg, GIAOVIEN gv
+    WHERE tg.MADT = dt.MADT
+      AND tg.MAGV = gv.MAGV
+      AND gv.MABM = 'HTTT'
+)
+
+SELECT dt.TENDT
+FROM DETAI dt
+WHERE NOT EXISTS (
+    SELECT * 
+    FROM GIAOVIEN gv
+    WHERE gv.MABM = 'HTTT'
+    AND NOT EXISTS (
+        SELECT *
+        FROM THAMGIADT tg
+        WHERE tg.MADT = dt.MADT
+        AND tg.MAGV = gv.MAGV
+    )
+)
+
+SELECT dt.TENDT
+FROM DETAI dt, GIAOVIEN gv, THAMGIADT tg
+WHERE gv.MAGV = tg.MAGV
+    AND dt.MADT = tg.MADT
+    AND gv.MABM = 'HTTT'
+GROUP BY dt.MADT, dt.TENDT
+HAVING COUNT(DISTINCT gv.MAGV) = (SELECT
+    COUNT(*) FROM GIAOVIEN gv2 
+    WHERE gv2.MABM = 'HTTT')
+
+-- Q60
+-- S: All teacher in HTTT, R: teacher in project
+-- Project: (All teacher in HTTT) - (teacher in project)
+SELECT dt.TENDT
+FROM DETAI dt
+WHERE NOT EXISTS (
+    SELECT gv.MAGV
+    FROM GIAOVIEN gv
+    JOIN BOMON bm ON bm.MABM = gv.MABM
+    WHERE bm.TENBM = N'Hệ thống thông tin'
+    EXCEPT
+    SELECT gv2.MAGV
+    FROM GIAOVIEN gv2
+    JOIN THAMGIADT tg ON tg.MAGV = gv2.MAGV
+    WHERE tg.MADT = dt.MADT
+)
+
+-- Project that NOT exist teacher in HTTT who NOT exists in Project
+SELECT dt.TENDT
+FROM DETAI dt
+WHERE NOT EXISTS (
+    SELECT gv.MAGV
+    FROM GIAOVIEN gv
+    JOIN BOMON bm ON bm.MABM = gv.MABM
+    WHERE bm.TENBM = N'Hệ thống thông tin' AND NOT EXISTS (
+    SELECT tg.MAGV
+    FROM THAMGIADT tg
+    WHERE tg.MADT = dt.MADT AND gv.MAGV = tg.MAGV)
+)
+
+SELECT dt.TENDT
+FROM DETAI dt
+JOIN THAMGIADT tg ON tg.MADT = dt.MADT
+JOIN GIAOVIEN gv ON gv.MAGV = tg.MAGV
+JOIN BOMON bm ON gv.MABM = bm.MABM
+WHERE bm.TENBM = N'Hệ thống thông tin'
+GROUP BY dt.MADT, dt.TENDT
+HAVING COUNT(DISTINCT gv.MAGV) = (
+    SELECT COUNT(gv2.MAGV)
+    FROM GIAOVIEN gv2
+    JOIN BOMON bm2 ON bm2.MABM = gv2.MABM
+    WHERE bm2.TENBM = N'Hệ thống thông tin')
+
+-- Q61
+--teacher: (project with code GLGP) - (project in teacher)
+SELECT gv.MAGV
+FROM GIAOVIEN gv
+WHERE NOT EXISTS (
+    SELECT dt.MADT
+    FROM DETAI dt
+    WHERE dt.MACD = 'QLGD'
+    EXCEPT
+    SELECT dt2.MADT
+    FROM DETAI dt2
+    JOIN THAMGIADT tg ON tg.MADT = dt2.MADT
+    WHERE gv.MAGV = tg.MAGV
+)
+
+SELECT gv.MAGV
+FROM GIAOVIEN gv
+WHERE NOT EXISTS (
+    SELECT dt.MADT
+    FROM DETAI dt
+    WHERE dt.MACD = 'QLGD' AND NOT EXISTS (
+    SELECT tg.MADT
+    FROM THAMGIADT tg
+    WHERE tg.MADT = dt.MADT AND gv.MAGV = tg.MAGV)
+)
+
+SELECT gv.MAGV
+FROM GIAOVIEN gv
+JOIN THAMGIADT tg ON tg.MAGV = gv.MAGV
+JOIN DETAI dt ON dt.MADT = tg.MADT
+WHERE dt.MACD = 'QLGD'
+Group by gv.MAGV
+HAVING COUNT(DISTINCT dt.MADT) = (
+    SELECT COUNT(dt2.MADT)
+    FROM DETAI dt2 
+    WHERE dt2.MACD = 'QLGD'
+)
+
+--Q62
+-- GV: (project have 'huowng') - (project gv in)
+SELECT gv.HOTEN
+FROM GIAOVIEN gv
+WHERE NOT EXISTs (
+    SELECT dt.MADT
+    FROM DETAI dt, THAMGIADT tg, GIAOVIEN gv1
+    WHERE dt.MADT = tg.MADT AND tg.MAGV = gv1.MAGV
+    AND gv1.HOTEN = N'Trần Trà Hương'
+    EXCEPT
+    SELECT dt2.MADT
+    FROM DETAI dt2, THAMGIADT tg2
+    WHERE dt2.MADT = tg2.MADT
+    AND gv.MAGV = tg2.MAGV
+)
+
+SELECT gv.HOTEN
+FROM GIAOVIEN gv
+WHERE NOT EXISTS (
+    SELECT *
+    FROM THAMGIADT tg, GIAOVIEN gv3
+    WHERE tg.MAGV = gv3.MAGV
+    AND gv3.HOTEN = N'Trần Trà Hương'
+    AND NOT EXISTS (
+    SELECT *
+    FROM THAMGIADT tg2
+    WHERE tg2.MADT = tg.MADT and tg2.MAGV = gv.MAGV)
+)
+
+SELECT gv.HOTEN
+FROM GIAOVIEN gv, THAMGIADT tg
+WHERE gv.MAGV = tg.MAGV
+AND tg.MADT IN (SELECT tg2.MADT FROM THAMGIADT tg2, GIAOVIEN gv2
+                WHERE tg2.MAGV = gv2.MAGV AND gv2.HOTEN = N'Trần Trà Hương')
+Group by gv.MAGV, gv.HOTEN
+HAVING COUNT(DISTINCT tg.MADT) = (
+    SELECT COUNT(DISTINCT tg3.MADT)
+    FROM THAMGIADT tg3, GIAOVIEN gv3
+    WHERE tg3.MAGV = gv3.MAGV
+    AND gv3.HOTEN = N'Trần Trà Hương'
+)
+
+-- Q63
+SELECT dt.TENDT
+FROM DETAI dt
+WHERE NOT EXISTS (
+    SELECT gv.MAGV
+    FROM GIAOVIEN gv
+    JOIN BOMON bm ON bm.MABM = gv.MABM
+    WHERE bm.TENBM = N'Hóa hữu cơ'
+    EXCEPT
+    SELECT gv2.MAGV
+    FROM GIAOVIEN gv2
+    JOIN THAMGIADT tg ON tg.MAGV = gv2.MAGV
+    WHERE tg.MADT = dt.MADT
+)
+
+-- Project that NOT exist teacher in HTTT who NOT exists in Project
+SELECT dt.TENDT
+FROM DETAI dt
+WHERE NOT EXISTS (
+    SELECT gv.MAGV
+    FROM GIAOVIEN gv
+    JOIN BOMON bm ON bm.MABM = gv.MABM
+    WHERE bm.TENBM = N'Hóa hữu cơ' AND NOT EXISTS (
+    SELECT tg.MAGV
+    FROM THAMGIADT tg
+    WHERE tg.MADT = dt.MADT AND gv.MAGV = tg.MAGV)
+)
+
+SELECT dt.TENDT
+FROM DETAI dt
+JOIN THAMGIADT tg ON tg.MADT = dt.MADT
+JOIN GIAOVIEN gv ON gv.MAGV = tg.MAGV
+JOIN BOMON bm ON gv.MABM = bm.MABM
+WHERE bm.TENBM = N'Hóa hữu cơ'
+GROUP BY dt.MADT, dt.TENDT
+HAVING COUNT(DISTINCT gv.MAGV) = (
+    SELECT COUNT(gv2.MAGV)
+    FROM GIAOVIEN gv2
+    JOIN BOMON bm2 ON bm2.MABM = gv2.MABM
+    WHERE bm2.TENBM = N'Hóa hữu cơ')
+
+-- Q64
+-- Teacher: (project have madt = 006 and difer stt) - (project teach cherjoin)
+SELECT gv.HOTEN
+FROM GIAOVIEN gv
+WHERE NOT EXISTS (
+    SELECT tg.MADT, tg.STT
+    FROM THAMGIADT tg
+    WHERE tg.MADT = '006'
+    GROUP BY tg.MADT, tg.STT
+
+    EXCEPT
+
+    SELECT tg2.MADT, tg2.STT
+    FROM THAMGIADT tg2
+    WHERE tg2.MAGV = gv.MAGV
+)
+
+SELECT gv.HOTEN
+FROM GIAOVIEN gv
+JOIN THAMGIADT tg ON gv.MAGV = tg.MAGV
+WHERE tg.MADT = '006'
+GROUP BY gv.MAGV, gv.HOTEN
+HAVING COUNT(DISTINCT tg.STT) = (
+    SELECT COUNT(*) 
+    FROM CONGVIEC 
+    WHERE MADT = '006'
+)
+
+-- Q65
+SELECT gv.HOTEN
+FROM GIAOVIEN gv
+WHERE NOT EXISTS (
+    SELECT dt.MADT 
+     FROM DETAI dt, CHUDE cd 
+     WHERE dt.MACD = cd.MACD AND cd.TENCD = N'Ứng dụng công nghệ'
+    EXCEPT
+
+    SELECT tg2.MADT
+    FROM THAMGIADT tg2
+    WHERE tg2.MAGV = gv.MAGV
+)
+
+-- Q66
+-- Teacher: (project lead by THH) - (all project)
+SELECT gv.HOTEN
+FROM GIAOVIEN gv
+WHERE NOT EXISTS (
+    SELECT tg.MADT
+    FROM THAMGIADT tg, GIAOVIEN gv2
+    WHERE tg.MAGV = gv2.MAGV
+    AND gv2.HOTEN = N'Trần Trà Hương'
+    EXCEPT
+    SELECT tg2.MADT
+    FROM THAMGIADT tg2
+    WHERE tg2.MAGV = gv.MAGV
+)
+
+-- Q67
+--detai: teacher all cntt - all teacher
+SELECT dt.MADT
+FROM DETAI dt
+WHERE NOT EXISTS (
+    SELECT *
+    FROM GIAOVIEN gv, BOMON bm
+    WHERE gv.MABM = bm.MABM AND bm.MAKHOA = N'CNTT'
+    AND NOT EXISTS (
+        SELECT *
+        FROM THAMGIADT tg2
+        WHERE gv.MAGV = tg2.MAGV
+        AND tg2.MADT = dt.MADT
+    )
+)
+
+-- Q68
+-- teacher: all task in "â" - all task of teacher
+SELECT gv.HOTEN
+FROM GIAOVIEN gv, THAMGIADT tg, DETAI dt
+WHERE gv.MAGV = tg.MAGV AND tg.MADT = dt.MADT
+AND dt.TENDT = N'Nghiên cứu tế bào gốc'
+GROUP BY gv.MAGV, gv.HOTEN
+HAVING COUNT(DISTINCT tg.STT) = (
+    SELECT COUNT(cv2.SOTT)
+    FROM CONGVIEC cv2, DETAI dt2
+    WHERE cv2.MADT = dt2.MADT
+    AND dt2.TENDT = N'Nghiên cứu tế bào gốc'
+)
+
+-- Q69
+-- teacher: project > 100 in project
+SELECT gv.HOTEN
+FROM GIAOVIEN gv
+WHERE NOT EXISTs (
+    SELECT *
+    FROM DETAI dt
+    WHERE dt.KINHPHI > 100
+    AND NOT EXISTS (
+        SELECT *
+        FROM THAMGIADT tg
+        WHERE tg.MAGV = gv.MAGV AND tg.MADT = dt.MADT
+        )
+)
+
+-- Q70
+SELECT DT.TENDT
+FROM DETAI DT
+WHERE NOT EXISTS (
+    SELECT gv.MAGV
+    FROM GIAOVIEN gv, BOMON bm, KHOA k
+    WHERE gv.MABM = bm.MABM AND bm.MAKHOA = k.MAKHOA
+    AND k.TENKHOA = N'Sinh học'
+
+    EXCEPT
+
+    SELECT tg.MAGV
+    FROM THAMGIADT tg
+    WHERE tg.MADT = dt.MADT
+)
