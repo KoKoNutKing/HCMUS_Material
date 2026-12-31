@@ -1,0 +1,44 @@
+# File build
+*.exe
+*.o
+*.obj
+*.elf
+*.out
+# Dữ liệu mẫu của bài FARM (DSA), không phải file build
+!FARM.out
+
+# Bản nén để nộp bài (code đã có ở dạng thư mục)
+*.zip
+*.rar
+*.7z
+
+# IDE, cache
+.vs/
+.vscode/
+.idea/
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+venv/
+tempCodeRunnerFile.*
+
+# Hệ điều hành
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+
+# Thư mục nháp cá nhân
+/Test/
+/zKoKoNut Empire/
+/OOP/test.*
+
+# Bản nộp trùng với thư mục làm bài cùng tuần
+/DSA/HW/Lab/W3/24127044/
+/DSA/HW/Lab/W4/24127044/
+/DSA/HW/Lab/W6/24127044/
+/DSA/HW/Lab/W7/24127044/
+/DSA/HW/Lab/W8/24127044/
+/DSA/HW/Lab/W9/24127044/
+/OOP/Lab/W3/24127044/
+/DSA/HW/Lab/W7/test.cpp

@@ -1,1 +1,0 @@
-g++ main.cpp func.cpp -o main.exe
