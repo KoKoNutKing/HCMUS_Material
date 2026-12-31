@@ -12,6 +12,8 @@ Tài liệu và bài làm các môn ở Khoa Công nghệ Thông tin, Trường 
 | [HTMT](HTMT) | Hệ thống máy tính | Slide bài giảng, 5 bài tập kèm báo cáo |
 | [Database](Database) | Cơ sở dữ liệu | Bài tập và bài luyện SQL Server |
 | [operating system](operating%20system) | Hệ điều hành | Slide bài giảng, đồ án system call trên xv6 |
+| [Toán Ứng Dụng](To%C3%A1n%20%E1%BB%A8ng%20D%E1%BB%A5ng) | Toán ứng dụng và thống kê | Notebook lab, 2 đồ án Python kèm báo cáo |
+| [Xác xuất thống kê](X%C3%A1c%20xu%E1%BA%A5t%20th%E1%BB%91ng%20k%C3%AA) | Xác suất thống kê | Slide bài giảng, công thức hồi quy |
 
 ## Nội dung chi tiết
 
@@ -96,6 +98,25 @@ Các file `Pratice*`, `Practice*` và `SQLQuery*` là bài luyện thêm.
 - [Báo cáo đồ án 2](operating%20system/24127044_Report.pdf): thêm system call `trace`, `sysinfo` và `ptree` vào xv6.
 - [xv6-labs-2024](operating%20system/xv6-labs-2024): mã nguồn xv6 đã thêm bài làm.
 - [24127044.patch](operating%20system/24127044.patch): file patch của bài nộp.
+
+### Toán Ứng Dụng: Toán ứng dụng và thống kê
+
+| File, thư mục | Chủ đề |
+| --- | --- |
+| [lab01_en.ipynb](To%C3%A1n%20%E1%BB%A8ng%20D%E1%BB%A5ng/lab01_en.ipynb) | Vector và hệ phương trình tuyến tính |
+| [lab02_project01.en.ipynb](To%C3%A1n%20%E1%BB%A8ng%20D%E1%BB%A5ng/lab1/lab02_project01.en.ipynb) | Ma trận, đề đồ án 1 |
+| [lab03.en.ipynb](To%C3%A1n%20%E1%BB%A8ng%20D%E1%BB%A5ng/lab03.en.ipynb) | Trị riêng, vector riêng, phân rã ma trận |
+| [lab04_project02.en.ipynb](To%C3%A1n%20%E1%BB%A8ng%20D%E1%BB%A5ng/lab2/lab04_project02.en.ipynb) | Hồi quy tuyến tính OLS, đề đồ án 2 |
+| [lab1](To%C3%A1n%20%E1%BB%A8ng%20D%E1%BB%A5ng/lab1) | Đồ án 1: nén màu ảnh bằng K-Means ([báo cáo](To%C3%A1n%20%E1%BB%A8ng%20D%E1%BB%A5ng/lab1/project01.24127044.pdf)) |
+| [lab2](To%C3%A1n%20%E1%BB%A8ng%20D%E1%BB%A5ng/lab2) | Đồ án 2: dự đoán kết quả học tập bằng hồi quy tuyến tính ([báo cáo](To%C3%A1n%20%E1%BB%A8ng%20D%E1%BB%A5ng/lab2/project02.24127044.pdf)) |
+
+Bài luyện thêm: [test.ipynb](To%C3%A1n%20%E1%BB%A8ng%20D%E1%BB%A5ng/test.ipynb) (trị riêng, chéo hóa), [test2.ipynb](To%C3%A1n%20%E1%BB%A8ng%20D%E1%BB%A5ng/test2.ipynb) và [exam1.py](To%C3%A1n%20%E1%BB%A8ng%20D%E1%BB%A5ng/exam1.py) (xử lý ảnh bằng NumPy).
+
+Cài thư viện cho phần xử lý ảnh và đồ án 1: `pip install numpy matplotlib pillow`. Các notebook khác có thể cần thêm thư viện, xem ô `import` ở đầu file.
+
+### Xác xuất thống kê: Xác suất thống kê
+
+[Slide bài giảng](X%C3%A1c%20xu%E1%BA%A5t%20th%E1%BB%91ng%20k%C3%AA) từ chương 0 đến chương 7: giải tích tổ hợp, xác suất, biến ngẫu nhiên, các phân phối thông dụng, thống kê mô tả, ước lượng, kiểm định giả thuyết, tương quan và hồi quy. Có thêm file [công thức hồi quy đơn](X%C3%A1c%20xu%E1%BA%A5t%20th%E1%BB%91ng%20k%C3%AA/C%C3%B4ng%20th%E1%BB%A9c%20h%E1%BB%93i%20quy%20%C4%91%C6%A1n.pdf).
 
 ## Cách chạy bài C++
 
